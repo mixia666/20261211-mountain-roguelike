@@ -27,6 +27,16 @@ cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
 
+// Fail fast when there is nothing to show: buildDossier would refuse an empty
+// screenshots/ anyway, but only after copying game/ first.
+const shotNames = existsSync(join(here, 'screenshots'))
+  ? readdirSync(join(here, 'screenshots')).filter((n) => !n.startsWith('.'))
+  : [];
+if (shotNames.length === 0) {
+  console.error('main.ts: screenshots/ holds no image (the first by name is the cover)');
+  process.exit(1);
+}
+
 // The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
 // scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
 // files, in all, or a path under game/ over 1000 bytes: game/ counts beside /output's own 1000-entry cap, its
@@ -49,6 +59,13 @@ try {
   // grader keeps a run's output from you, so a local run (above) is where you read this before you submit.
   console.error(refusalReport(out, 'game', caps, err));
   process.exitCode = 1;
+}
+
+if (process.exitCode !== 1) {
+  const dossierSize = lstatSync(join(out, 'dossier.json')).size;
+  console.log(
+    `main.ts: wrote dossier.json (${dossierSize.toLocaleString('en-US')} bytes) with ${shotNames.length} screenshot${shotNames.length === 1 ? '' : 's'}`,
+  );
 }
 
 // ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----
